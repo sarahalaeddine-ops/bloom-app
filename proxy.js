@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { DEMO, PILOT, TESTERS, passToken, expectedToken, sameToken, hasGateCookie } from "./lib/gates";
 import { createRateLimiter, clientIp } from "./lib/rate-limit";
 
-// Two password gates, each asked once by the browser (any username works) and then remembered by a
+// Three password gates, each asked once on a simple password page and then remembered by a
 // cookie for 30 days. Without its password set, a gate stays locked.
 //
 // - The investor demo (/demo-7q4x, DEMO_PASSWORD): Sarah's demo, the self-playing film, the
@@ -55,17 +55,21 @@ function appOpen() {
   return v === "1" || v === "true" || v === "yes";
 }
 
-// Lets the visitor through with the cookie or the right password (then sets the cookie);
-// otherwise the browser asks for the password.
+// Lets the visitor through with the cookie or the right password (then sets the cookie). The password
+// comes from the page's own form (a POST to the same address) or, for older links and scripts, from
+// Basic auth. The form replaces the browser's password pop-up, which phones and in-app browsers
+// (WhatsApp, Instagram) often never show, leaving testers stuck with no way to type it.
 async function gatePage(request, gate, pass) {
   var expected = await expectedToken(gate);
   if (expected && sameToken(request.cookies.get(gate.cookie)?.value, expected)) return pass();
-  var given = passwordFromHeader(request.headers.get("authorization"));
+  var fromForm = request.method === "POST";
+  var given = fromForm ? await passwordFromForm(request) : passwordFromHeader(request.headers.get("authorization"));
   if (given !== null) {
     var key = gate.cookie + ":" + clientIp(request);
     if (blocked.has(key) && blocked.get(key) > Date.now()) return tooMany();
     if (expected && sameToken(await passToken(gate, given), expected)) {
-      var res = pass();
+      // After the form, go back to the same address with a GET, so a refresh doesn't resend it.
+      var res = fromForm ? NextResponse.redirect(request.nextUrl, 303) : pass();
       res.cookies.set(gate.cookie, expected, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: MAX_AGE });
       return res;
     }
@@ -76,10 +80,36 @@ async function gatePage(request, gate, pass) {
       return tooMany();
     }
   }
-  return new Response(gate.page, {
+  return new Response(gateForm(gate, given !== null && given !== ""), {
     status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="' + gate.realm + '", charset="UTF-8"' },
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
+}
+
+async function passwordFromForm(request) {
+  try {
+    var form = await request.formData();
+    var v = form.get("password");
+    return typeof v === "string" ? v.slice(0, 200) : "";
+  } catch {
+    return "";
+  }
+}
+
+function gateForm(gate, wrong) {
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + gate.realm + '</title>' +
+    '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FAF7F4;font-family:system-ui,-apple-system,sans-serif;color:#1A1014}' +
+    'main{width:100%;max-width:360px;padding:32px 24px;box-sizing:border-box;text-align:center}' +
+    '.b{font-family:Georgia,serif;font-size:32px;color:#6D3FB0;margin:0 0 8px}p{margin:0 0 20px;color:#5E4E66;font-size:16px;line-height:1.45}' +
+    'input,button{width:100%;box-sizing:border-box;font-size:17px;border-radius:14px;padding:14px 16px}' +
+    'input{border:1px solid #D9CCE3;background:#fff;margin-bottom:12px}button{border:0;background:#6D3FB0;color:#fff;font-weight:600}' +
+    '.e{color:#B3261E;font-weight:600}</style></head><body><main>' +
+    '<p class="b">bloom \u2726</p>' +
+    '<p>' + gate.page + '<br>Enter the password you were sent.<br><span dir="rtl" lang="ar">\u0623\u062f\u062e\u0644\u064a \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u062a\u064a \u0648\u0635\u0644\u062a\u0643.</span></p>' +
+    (wrong ? '<p class="e" role="alert">That password didn\u2019t work. Please try again.</p>' : '') +
+    '<form method="post"><input type="password" name="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required autofocus>' +
+    '<button type="submit">Continue</button></form></main></body></html>';
 }
 
 export async function proxy(request) {

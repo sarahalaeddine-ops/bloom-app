@@ -58,7 +58,8 @@ test("page: wrong password prompts again, right password sets a secure httpOnly 
   process.env.DEMO_PASSWORD = "pw-123";
   var denied = await proxy(req("/demo-7q4x", { authorization: basic("nope") }));
   assert.equal(denied.status, 401);
-  assert.match(denied.headers.get("www-authenticate"), /^Basic/);
+  assert.equal(denied.headers.get("www-authenticate"), null, "no browser pop-up: our own page asks");
+  assert.match(await denied.text(), /<form method="post">[\s\S]*name="password"/);
   var ok = await proxy(req("/demo-7q4x", { authorization: basic("pw-123") }));
   assert.ok(passedThrough(ok));
   var cookie = ok.headers.get("set-cookie");
@@ -79,8 +80,7 @@ test("real app: locked without TESTER_PASSWORD, and the demo password does not o
   process.env.TESTER_PASSWORD = "testers-1";
   var res = await proxy(req("/app", { authorization: basic("pw-123"), cookie: "bloom_demo=" + token("pw-123") }));
   assert.equal(res.status, 401);
-  assert.equal(await res.text(), "Bloom is not open yet.");
-  assert.match(res.headers.get("www-authenticate"), /realm="Bloom"/);
+  assert.match(await res.text(), /Bloom is in private testing\./);
 });
 
 test("real app: the tester password sets its own cookie; app.bloomivfcompanion.com serves /app", async function () {
@@ -140,4 +140,41 @@ test("wrong passwords: after 10 from one address it is blocked for a while, even
   assert.equal((await proxy(req("/app", { authorization: basic("right-one"), ...ip }))).status, 429, "blocked");
   assert.ok(passedThrough(await proxy(req("/app", { authorization: basic("right-one"), "x-forwarded-for": "203.0.113.78" }))), "other addresses unaffected");
   assert.equal((await proxy(req("/app", ip))).status, 401, "a visit without a password still just asks");
+});
+
+function post(path, body, headers, host) {
+  return new NextRequest("https://" + (host || "bloomivfcompanion.com") + path, {
+    method: "POST", body: body, headers: { "content-type": "application/x-www-form-urlencoded", ...(headers || {}) },
+  });
+}
+
+test("password page: the form signs the tester in and goes back to the same address", async function () {
+  process.env.TESTER_PASSWORD = "testers-1";
+  var page = await proxy(req("/", {}, "app.bloomivfcompanion.com"));
+  assert.equal(page.status, 401);
+  assert.match(page.headers.get("content-type"), /text\/html/);
+  assert.doesNotMatch(await page.text(), /didn/, "no error before she tries");
+  var ok = await proxy(post("/", "password=testers-1", {}, "app.bloomivfcompanion.com"));
+  assert.equal(ok.status, 303);
+  assert.equal(new URL(ok.headers.get("location")).href, "https://app.bloomivfcompanion.com/");
+  assert.match(ok.headers.get("set-cookie"), new RegExp("bloom_tester=" + testerToken("testers-1")));
+  assert.match(ok.headers.get("set-cookie"), /HttpOnly/i);
+});
+
+test("password page: a wrong password shows the page again with a message, and is rate limited", async function () {
+  process.env.TESTER_PASSWORD = "testers-1";
+  var wrong = await proxy(post("/app", "password=nope", { "x-forwarded-for": "198.51.100.21" }));
+  assert.equal(wrong.status, 401);
+  assert.equal(wrong.headers.get("set-cookie"), null);
+  assert.match(await wrong.text(), /didn\u2019t work/);
+  for (var i = 0; i < 10; i++) await proxy(post("/app", "password=nope", { "x-forwarded-for": "198.51.100.21" }));
+  assert.equal((await proxy(post("/app", "password=testers-1", { "x-forwarded-for": "198.51.100.21" }))).status, 429);
+});
+
+test("password page: the tester password posted to the demo does not open it", async function () {
+  process.env.DEMO_PASSWORD = "pw-123";
+  process.env.TESTER_PASSWORD = "testers-1";
+  var res = await proxy(post("/demo-7q4x", "password=testers-1", { "x-forwarded-for": "198.51.100.22" }));
+  assert.equal(res.status, 401);
+  assert.equal(res.headers.get("set-cookie"), null);
 });
