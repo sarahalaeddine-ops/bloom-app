@@ -143,7 +143,7 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
       {done && !undone && (
         <div>
           <div className="bg-teal-50 border border-teal-200 rounded-2xl p-3 my-3" role="status">
-            <p className="font-bold text-bloom-teal text-sm">✦ {t("ps.added", { m: done.meds.length, a: done.appts.length })}</p>
+            {(done.meds.length > 0 || done.appts.length > 0 || done.updated.length === 0) && <p className="font-bold text-bloom-teal text-sm">✦ {t("ps.added", { m: done.meds.length, a: done.appts.length })}</p>}
             {done.updated.length > 0 && <p className="font-bold text-bloom-teal text-sm">✦ {t("ps.updatedN", { n: done.updated.length })}</p>}
             <p className="text-bloom-muted text-xs mt-1">{t("ps.check")}</p>
             {done.note && <p className="text-bloom-muted text-[11px] mt-1"><bdi>{done.note}</bdi></p>}
