@@ -15,6 +15,7 @@ var FEATURES = [
   ["ai_log", "Tell Nora"],
   ["ai_results", "Read my results"],
   ["ai_protocol", "Scan my protocol"],
+  ["ai_summary", "Nora's cycle summary"],
   ["ai_prep", "Prepare with Nora"],
 ];
 

@@ -34,7 +34,7 @@ test("her logs are re-checked: unknown values dropped, newest first, never her j
   assert.equal(JSON.stringify(c).indexOf("PRIVATE"), -1);
   assert.deepEqual(c.scans[0].right, [18, 16], "sizes out of range dropped");
   assert.deepEqual(c.doses, { due: 3, taken: 1, missed: 0 });
-  assert.deepEqual(sanitizeContext(null), { checkins: [], scans: [], doses: { due: 0, taken: 0, missed: 0 } });
+  assert.deepEqual(sanitizeContext(null), { checkins: [], scans: [], doses: { due: 0, taken: 0, missed: 0 }, adherence: null });
 });
 
 test("the briefing prompt carries her profile and logs as data, in her language", function () {
@@ -139,4 +139,25 @@ test("protocol: the plan is read from the file, copied as printed, and every lin
     { kind: "other", date: "2026-12-30", time: "", title: "Appointment" },
   ]);
   assert.equal(checkAnswer("protocol", { readable: true, meds: [], appts: [], note: "" }).readable, false, "nothing found is not readable");
+});
+
+test("summary: a longer stretch of her logs, her dose log, facts only; answers re-checked", function () {
+  var many = [];
+  for (var i = 1; i <= 20; i++) many.push({ date: "2026-12-" + String(i).padStart(2, "0") + "T20:00:00Z", mood: 2, anxiety: 3, hope: 3, feelings: [], symptoms: ["Bloating"] });
+  var ctx = { checkins: many, scans: [1, 3, 5, 7, 9].map(function (d) { return { day: d, e2: d * 200, right: [d + 8], left: [] }; }), adherence: { taken: 40, logged: 42 } };
+  var req = buildTask("summary", { user: { phase: "stimulation", stimDay: 9 }, context: ctx }, "en");
+  var text = req.content[0].text;
+  assert.equal(req.effort, "medium");
+  assert.match(req.system, /Never say whether a result is good, bad, normal or worrying/);
+  assert.match(text, /2026-12-01/, "older check-ins are included for the summary");
+  assert.match(text, /stim day 1;/, "all five scans");
+  assert.match(text, /Doses she has logged this cycle: 40 taken of 42/);
+  var brief = buildTask("brief", { user: {}, context: ctx }, "en").content[0].text;
+  assert.doesNotMatch(brief, /2026-12-01/, "the briefing still looks at the last week");
+  assert.doesNotMatch(brief, /stim day 1;/);
+  assert.deepEqual(sanitizeContext({ adherence: { taken: 50, logged: 42 } }).adherence, { taken: 42, logged: 42 });
+  assert.equal(sanitizeContext({ adherence: { taken: 1, logged: 0 } }).adherence, null);
+  var out = checkAnswer("summary", { overview: " Day 9 of stimulation. ", points: ["Gonal-f 225 IU daily", "", "E2 rose from 200 to 1800 pg/mL"], questions: ["When is my trigger?"] });
+  assert.deepEqual(out, { overview: "Day 9 of stimulation.", points: ["Gonal-f 225 IU daily", "E2 rose from 200 to 1800 pg/mL"], questions: ["When is my trigger?"] });
+  assert.equal(checkAnswer("summary", { overview: "", points: [], questions: ["x"] }), null);
 });

@@ -1,4 +1,4 @@
-import { buildTask, checkAnswer, requestError, sanitizeContext, AI_PROMPT_VERSION, MAX_FILE_B64 } from "../../../lib/ai-tasks";
+import { buildTask, checkAnswer, requestError, sanitizeContext, contextLimits, AI_PROMPT_VERSION, MAX_FILE_B64 } from "../../../lib/ai-tasks";
 import { noraProfile, detectEmergency } from "../../../lib/nora";
 import { resolveCaller, limited, aiAllowedFor, callTask, noteUsage, liveAiWithoutAccount, withinDailyLimit } from "../../../lib/ai-server";
 import { createRateLimiter, clientIp } from "../../../lib/rate-limit";
@@ -10,6 +10,7 @@ import { withCors, preflight } from "../../../lib/cors";
 //   task "results" -> { results: { readable, day, e2, lh, p4, right[], left[], converted, note } } + file
 //   task "prep"    -> { prep: { questions[], summary[] } }                                     + appt
 //   task "protocol" -> { protocol: { readable, meds[], appts[], note } }                          + file
+//   task "summary" -> { summary: { overview, points[], questions[] } }
 // When the AI can't answer (no key, no consent, offline, an error) it returns { offline: true,
 // reason } with status 200 and the app falls back to what it can do without AI. "log" also returns
 // urgent: true when her words match the emergency terms, even offline.
@@ -20,7 +21,7 @@ import { withCors, preflight } from "../../../lib/cors";
 export const maxDuration = 90;
 
 var MAX_BODY_CHARS = MAX_FILE_B64 + 100000;
-var TIMEOUTS = { brief: 30000, log: 30000, results: 70000, prep: 45000, protocol: 80000 };
+var TIMEOUTS = { brief: 30000, log: 30000, results: 70000, prep: 45000, protocol: 80000, summary: 60000 };
 
 // Per-IP and per-account limits, per server instance (lib/rate-limit.js).
 var perMinute = createRateLimiter({ limit: 8, windowMs: 60 * 1000 });
@@ -103,7 +104,7 @@ async function handle(request) {
     return Response.json({ error: "Too many requests", ...flags }, { status: 429, headers: { "Retry-After": "3600" } });
   }
 
-  var req = buildTask(task, { user: user, context: sanitizeContext(context), text: body.text, file: body.file, appt: body.appt }, lang);
+  var req = buildTask(task, { user: user, context: sanitizeContext(context, contextLimits(task)), text: body.text, file: body.file, appt: body.appt }, lang);
   var started = Date.now();
   try {
     var out = await callTask({ system: req.system, content: req.content, schema: req.schema, effort: req.effort, timeoutMs: TIMEOUTS[task] });

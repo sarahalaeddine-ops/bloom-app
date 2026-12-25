@@ -9,6 +9,7 @@ import { apptLabel, weekdayNames } from "../../ScheduleForms";
 import { useT } from "../../../lib/i18n";
 import { JourneyRing, journeyDay, Ovary, Donut, MoodFace } from "../../ui/Graphics";
 import LineChart from "../../ui/LineChart";
+import NoraSummary from "../../ui/NoraSummary";
 
 // Only her own data: her profile, the scan results she logged, her own medication schedule and
 // appointments (lib/schedule.js) and her check-ins. The demo persona's values only for the demo.
@@ -180,6 +181,8 @@ export default function Report({ onBack, user }) {
           </>
           )}
         </div>
+
+        <NoraSummary user={user} />
 
         {rows.length === 0 && <div className="no-print"><ScanEmpty body={t("scan.emptyReport")} onLog={function () { setScanOpen(true); }} /></div>}
 
