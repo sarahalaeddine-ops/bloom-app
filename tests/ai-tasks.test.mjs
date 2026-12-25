@@ -104,3 +104,39 @@ test("requests are checked before anything is sent", function () {
   assert.equal(requestError("prep", { appt: { date: "2026-11-22", time: "8am" } }), "appt");
   assert.equal(requestError("prep", { appt: { date: "2026-11-22", time: "08:00" } }), null);
 });
+
+test("protocol: the plan is read from the file, copied as printed, and every line re-checked", function () {
+  var req = buildTask("protocol", { user: { name: "Lina", phase: "stimulation" }, context: CTX, file: { type: "application/pdf", data: "AAAA" } }, "ar", new Date("2026-12-25T08:00:00Z"));
+  assert.equal(req.content[0].type, "document");
+  assert.equal(req.effort, "medium");
+  assert.match(req.system, /Never add a medicine, dose, time or date that isn't on the sheet/);
+  assert.match(req.system, /Arabic/);
+  assert.equal(req.content[1].text.indexOf("1840"), -1, "her logs are not sent with the plan");
+  assert.equal(req.content[1].text.indexOf("Bloating"), -1);
+  assert.equal(requestError("protocol", { file: { type: "image/png", data: "AAAA" } }), null);
+  assert.equal(requestError("protocol", { file: { type: "text/html", data: "AAAA" } }), "file");
+
+  var out = checkAnswer("protocol", {
+    readable: true,
+    meds: [
+      { name: "Gonal-f\u0007", dose: "225 IU", type: "injection", times: ["20:00", "8pm", "20:00", "07:30"], start: "2026-12-26", end: "2026-12-20", days: [1, 3, 9, 3], notes: "Mix before use" },
+      { name: "", dose: "", type: "oral", times: [], start: "", end: "", days: [], notes: "" },
+      { name: "Patch", dose: "", type: "spray", times: [], start: "2026-02-30", end: "", days: [0, 1, 2, 3, 4, 5, 6], notes: "" },
+    ],
+    appts: [
+      { kind: "scan", date: "2026-12-29", time: "09:15", title: "ignored" },
+      { kind: "party", date: "2026-12-30", time: "25:00", title: "" },
+      { kind: "beta", date: "soon", time: "", title: "" },
+    ],
+    note: "Found 2 medicines.",
+  });
+  assert.equal(out.readable, true);
+  assert.equal(out.meds.length, 2, "a medicine without a name is dropped");
+  assert.deepEqual(out.meds[0], { name: "Gonal-f", dose: "225 IU", type: "injection", times: ["07:30", "20:00"], start: "2026-12-26", end: "", days: [1, 3], notes: "Mix before use" });
+  assert.deepEqual(out.meds[1], { name: "Patch", dose: "", type: "other", times: [], start: "", end: "", days: [], notes: "" });
+  assert.deepEqual(out.appts, [
+    { kind: "scan", date: "2026-12-29", time: "09:15", title: "" },
+    { kind: "other", date: "2026-12-30", time: "", title: "Appointment" },
+  ]);
+  assert.equal(checkAnswer("protocol", { readable: true, meds: [], appts: [], note: "" }).readable, false, "nothing found is not readable");
+});

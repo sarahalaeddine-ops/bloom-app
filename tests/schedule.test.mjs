@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { auth, store } from "../lib/store.js";
-import { validateMed, validateAppt, saveMed, deleteMed, getMeds, saveAppt, deleteAppt, getAppts, upcomingAppts, pastAppts, nextAppt, dosesOn, medActiveOn, isDate, isTime, ymd, LIMITS } from "../lib/schedule.js";
+import { validateMed, validateAppt, saveMed, deleteMed, getMeds, saveAppt, deleteAppt, getAppts, addPlan, removePlan, hasMedNamed, upcomingAppts, pastAppts, nextAppt, dosesOn, medActiveOn, isDate, isTime, ymd, LIMITS } from "../lib/schedule.js";
 import { getCheckins } from "../lib/cycle.js";
 import { MEDS, APPOINTMENTS, DEMO_USER } from "../lib/demo-data.js";
 
@@ -144,4 +144,33 @@ test("another account signing in on this device never sees her data; she gets it
   await auth.signOut();
   await auth.signIn("maya@example.com", "password123");
   assert.deepEqual(getMeds().map(function (m) { return m.name; }), ["Maya's med"]);
+});
+
+test("scan my protocol: addPlan saves every item through the form checks, removePlan undoes exactly that scan", function () {
+  asReal();
+  saveMed({ name: "Cetrotide", type: "injection", times: ["08:00"] });
+  var r = addPlan(
+    [{ name: "Gonal-f", dose: "225 IU", type: "injection", times: ["20:00"], start: inDays(0), end: "", days: [], notes: "Until told to stop" },
+     { name: "Progesterone", dose: "400 mg", type: "other", times: ["08:00", "20:00"], start: "", end: "", days: [], notes: "" }],
+    [{ kind: "scan", title: "", date: inDays(3), time: "09:30", clinic: "", notes: "" }]);
+  assert.equal(r.meds.length, 2);
+  assert.equal(r.appts.length, 1);
+  assert.notEqual(r.meds[0].id, r.meds[1].id);
+  assert.equal(getMeds().length, 3);
+  assert.equal(getAppts().length, 1);
+  assert.ok(hasMedNamed("  gonal-F "));
+  assert.ok(!hasMedNamed("Menopur"));
+  removePlan(r.meds.map(function (m) { return m.id; }), r.appts.map(function (a) { return a.id; }));
+  assert.deepEqual(getMeds().map(function (m) { return m.name; }), ["Cetrotide"], "what she had before stays");
+  assert.equal(getAppts().length, 0);
+});
+
+test("scan my protocol: one bad item saves nothing and says which one", function () {
+  asReal();
+  var r = addPlan([{ name: "Gonal-f", type: "injection", times: ["20:00"] }, { name: "Menopur", type: "injection", times: [] }], []);
+  assert.deepEqual(r, { error: "times", index: 1, what: "med" });
+  assert.equal(getMeds().length, 0);
+  var a = addPlan([], [{ kind: "scan", date: inDays(2), time: "" }]);
+  assert.equal(a.error, "time");
+  assert.equal(getAppts().length, 0);
 });
