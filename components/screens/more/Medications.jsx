@@ -8,6 +8,7 @@ import { getMeds, dosesOn, fmtClock, toDate } from "../../../lib/schedule";
 import { syncNative } from "../../../lib/reminders";
 import { useT } from "../../../lib/i18n";
 import { MedForm, weekdayNames } from "../../ScheduleForms";
+import ProtocolScan, { ScanPlanCard } from "../../ProtocolScan";
 
 var SITES = ["lb", "rb", "lt", "rt"];
 // Doses logged before sites were stored as ids.
@@ -53,6 +54,7 @@ export default function Medications({ onBack, user }) {
   var [site, setSite] = useState("");
   var [note, setNote] = useState("");
   var [missed, setMissed] = useState(false);
+  var [scanning, setScanning] = useState(false);
   var doses = dosesOn(new Date(), meds);
   var isStim = (user.phase || "stimulation") === "stimulation" && user.stimDay;
   var days = weekdayNames(locale, "short");
@@ -73,6 +75,12 @@ export default function Medications({ onBack, user }) {
     syncNative(); // native app: drop today's reminder for a dose she has taken
     setHistory(getMedHistory());
     setModal(null);
+  }
+
+  function scanned() {
+    setScanning(false);
+    setMeds(getMeds());
+    setLog(getTodayMedLog());
   }
 
   function saved() {
@@ -97,6 +105,8 @@ export default function Medications({ onBack, user }) {
       + {t("meds.add")}
     </button>
   );
+
+  var scanCard = <ScanPlanCard onOpen={function () { setScanning(true); }} />;
 
   var empty = (
     <div className="bg-white rounded-2xl p-5 border border-dashed border-bloom-accent/40 mb-3 text-center">
@@ -127,6 +137,7 @@ export default function Medications({ onBack, user }) {
       <div className="px-4 pb-6">
         {tab === "today" && (
           <div>
+            {meds.length === 0 && scanCard}
             {meds.length === 0 && empty}
             {meds.length > 0 && doses.length === 0 && (
               <div className="bg-white rounded-2xl p-4 border border-bloom-border mb-3 text-center">
@@ -196,6 +207,7 @@ export default function Medications({ onBack, user }) {
 
         {tab === "schedule" && (
           <div>
+            {scanCard}
             {meds.length === 0 ? empty : addBtn}
             {meds.map(function (m) {
               return (
@@ -268,6 +280,7 @@ export default function Medications({ onBack, user }) {
         </Sheet>
       )}
 
+      {scanning && <ProtocolScan user={user} onClose={function () { setScanning(false); }} onSaved={scanned} />}
       {editing && <MedForm med={editing === "new" ? null : editing} onClose={function () { setEditing(null); }} onSaved={saved} />}
     </div>
   );

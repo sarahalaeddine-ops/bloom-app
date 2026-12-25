@@ -6,6 +6,7 @@ import { Illustration } from "../../ui/Graphics";
 import { useT } from "../../../lib/i18n";
 import { upcomingAppts, pastAppts, apptAt, apptColor, fmtClock } from "../../../lib/schedule";
 import { ApptForm, apptLabel, relDay } from "../../ScheduleForms";
+import ProtocolScan, { ScanPlanCard } from "../../ProtocolScan";
 import { cachedPrep, loadPrep } from "../../../lib/ai-client";
 
 // "Prepare with Nora" (lib/ai-tasks.js "prep"): questions to ask and a summary of her last days to
@@ -88,6 +89,7 @@ export default function Appointments({ onBack, user }) {
   var [open, setOpen] = useState(null);
   var [editing, setEditing] = useState(null); // null | "new" | appt
   var [showPast, setShowPast] = useState(false);
+  var [scanning, setScanning] = useState(false);
   var [, setTick] = useState(0);
 
   useEffect(function () {
@@ -200,6 +202,8 @@ export default function Appointments({ onBack, user }) {
           </button>
         )}
 
+        <ScanPlanCard onOpen={function () { setScanning(true); }} />
+
         {list.length > 0 && <Label className="mb-3">{t("appt.upcoming")}</Label>}
         {list.map(function (apt) { return row(apt, false); })}
 
@@ -213,6 +217,7 @@ export default function Appointments({ onBack, user }) {
         {hasEstimate && <p className="text-bloom-dim text-xs text-center mt-3">{t("appt.estimate")}</p>}
         <p className="text-bloom-dim text-xs text-center mt-2">{t("appt.clinicConfirms")}</p>
       </div>
+      {scanning && <ProtocolScan user={user} onClose={function () { setScanning(false); }} onSaved={function () { setScanning(false); setTick(function (n) { return n + 1; }); }} />}
       {editing && <ApptForm appt={editing === "new" ? null : editing} clinic={user.clinic} onClose={function () { setEditing(null); }} onSaved={saved} />}
     </div>
   );

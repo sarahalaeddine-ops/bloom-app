@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useT } from "../../lib/i18n";
 import { cachedBrief, loadBrief } from "../../lib/ai-client";
 import { apptLabel, relDay } from "../ScheduleForms";
+import ListenButton from "./ListenButton";
 
 // "Today with Nora" on Home: a personal briefing for today, written by Nora from her own logs
 // (lib/ai-tasks.js "brief"). It shows straight away with the facts the app already knows (doses,
@@ -66,6 +67,7 @@ export default function NoraBrief({ user, doses, takenCount, next, lastCheckin, 
           )}
         </div>
       )}
+      {brief && <ListenButton text={[brief.greeting].concat(brief.lines, brief.tip ? [t("nb.tip") + " " + brief.tip] : []).filter(Boolean).join(". ")} className="mb-2" />}
       {brief && <p className="text-bloom-dim text-[11px] mb-3">{t("ai.notMedical")}</p>}
       <button onClick={function () { goTab("nora"); }} className="w-full py-2.5 rounded-xl bg-bloom-accent/10 text-bloom-accent text-sm font-semibold">{t("nb.ask")}</button>
     </section>

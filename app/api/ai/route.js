@@ -9,6 +9,7 @@ import { withCors, preflight } from "../../../lib/cors";
 //   task "log"     -> { log: { mood, anxiety, hope, feelings[], symptoms[], warning, reply } }  + text
 //   task "results" -> { results: { readable, day, e2, lh, p4, right[], left[], converted, note } } + file
 //   task "prep"    -> { prep: { questions[], summary[] } }                                     + appt
+//   task "protocol" -> { protocol: { readable, meds[], appts[], note } }                          + file
 // When the AI can't answer (no key, no consent, offline, an error) it returns { offline: true,
 // reason } with status 200 and the app falls back to what it can do without AI. "log" also returns
 // urgent: true when her words match the emergency terms, even offline.
@@ -19,7 +20,7 @@ import { withCors, preflight } from "../../../lib/cors";
 export const maxDuration = 90;
 
 var MAX_BODY_CHARS = MAX_FILE_B64 + 100000;
-var TIMEOUTS = { brief: 30000, log: 30000, results: 70000, prep: 45000 };
+var TIMEOUTS = { brief: 30000, log: 30000, results: 70000, prep: 45000, protocol: 80000 };
 
 // Per-IP and per-account limits, per server instance (lib/rate-limit.js).
 var perMinute = createRateLimiter({ limit: 8, windowMs: 60 * 1000 });
