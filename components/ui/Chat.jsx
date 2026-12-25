@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useT } from "../../lib/i18n";
 import { BloomFlower, Illustration } from "./Graphics";
 import MicButton from "./MicButton";
+import ListenButton from "./ListenButton";
 import { appendSpoken } from "../../lib/dictation";
 
 // Nora gets the Bloom flower; Secret Space gets the locked journal.
@@ -21,6 +22,7 @@ export function ChatBubble({ role, content, mark = "✦" }) {
       <div dir="auto" className={"max-w-[78%] px-4 py-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap " +
         (isUser ? "bg-bloom-accent text-white rounded-br-sm" : "bg-white border border-bloom-border text-bloom-text rounded-bl-sm")}>
         {content}
+        {!isUser && mark === "✦" && typeof content === "string" && content.length > 40 && <span className="block mt-1.5"><ListenButton text={content} /></span>}
       </div>
     </div>
   );

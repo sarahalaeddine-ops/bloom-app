@@ -4,15 +4,16 @@ import { Camera } from "lucide-react";
 import { Sheet, Label } from "./ui/Common";
 import { useT } from "../lib/i18n";
 import { prepareFile, runAi } from "../lib/ai-client";
-import { addPlan, removePlan, hasMedNamed, getAppts, fmtClock, toDate } from "../lib/schedule";
+import { addPlan, removePlan, findMedNamed, planChange, saveMed, getAppts, fmtClock, toDate } from "../lib/schedule";
 import { syncNative } from "../lib/reminders";
 import { apptLabel } from "./ScheduleForms";
 
 // "Scan my protocol": she photographs (or picks a PDF of) her clinic's treatment plan, Nora reads the
 // medicines and dated appointments (lib/ai-tasks.js "protocol"), and everything complete is added
 // straight to Medications and Appointments, where she can edit or delete any line. What Nora found
-// without a time waits here for her to type it in; a medicine, or an appointment of the same kind on
-// the same day, already in her plan is not added twice.
+// without a time waits here for her to type it in; an appointment of the same kind on the same day is
+// not added twice. A medicine she already has is updated instead (a dose change her clinic sent:
+// a screenshot of their message works too), and listed with the old and new dose.
 // "Undo this scan" removes exactly what it added. The photo itself is not kept by Bloom.
 var inputCls = "w-full bg-bloom-surface border border-bloom-border rounded-xl px-3 py-2 text-bloom-text text-sm outline-none focus:border-bloom-accent";
 
@@ -25,7 +26,7 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
   var fileRef = useRef(null);
   var [reading, setReading] = useState(false);
   var [problem, setProblem] = useState(null); // { code, note }
-  var [done, setDone] = useState(null); // { meds, appts, waiting: [{ what, item, time }], skipped: [names], note }
+  var [done, setDone] = useState(null); // { meds, appts, updated: [{ before, after }], waiting: [{ what, item, time }], skipped: [names], note }
   var [undone, setUndone] = useState(false);
 
   async function readFile(e) {
@@ -45,8 +46,16 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
     var skipped = [];
     var waiting = [];
     var meds = [];
+    var changes = [];
     p.meds.forEach(function (m) {
-      if (hasMedNamed(m.name) || meds.some(function (x) { return x.name.toLowerCase() === m.name.toLowerCase(); })) { skipped.push(m.name); return; }
+      var have = findMedNamed(m.name);
+      if (have) {
+        var next = planChange(have, m);
+        if (next && !changes.some(function (c) { return c.before.id === have.id; })) changes.push({ before: have, after: next });
+        else skipped.push(m.name);
+        return;
+      }
+      if (meds.some(function (x) { return x.name.toLowerCase() === m.name.toLowerCase(); })) { skipped.push(m.name); return; }
       if (m.times.length) meds.push(medPlan(m));
       else waiting.push({ what: "med", item: medPlan(m), time: "" });
     });
@@ -60,8 +69,13 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
     });
     var r = addPlan(meds, appts);
     if (r.error) { setProblem({ code: r.error === "limit" ? "limit" : "unavailable" }); return; }
+    var updated = [];
+    changes.forEach(function (c) {
+      var u = saveMed(c.after);
+      if (u.med) updated.push({ before: c.before, after: u.med });
+    });
     syncNative();
-    setDone({ meds: r.meds, appts: r.appts, waiting: waiting, skipped: skipped, note: p.note });
+    setDone({ meds: r.meds, appts: r.appts, updated: updated, waiting: waiting, skipped: skipped, note: p.note });
   }
 
   function setWaitTime(i, v) {
@@ -81,12 +95,13 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
 
   function undo() {
     removePlan(done.meds.map(function (m) { return m.id; }), done.appts.map(function (a) { return a.id; }));
+    done.updated.forEach(function (u) { saveMed(u.before); });
     syncNative();
     setUndone(true);
   }
 
   function finish() {
-    onSaved(done && !undone ? { meds: done.meds.length, appts: done.appts.length } : null);
+    onSaved(done && !undone ? { meds: done.meds.length, appts: done.appts.length, updated: done.updated.length } : null);
   }
 
   function dayLabel(date) {
@@ -129,6 +144,7 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
         <div>
           <div className="bg-teal-50 border border-teal-200 rounded-2xl p-3 my-3" role="status">
             <p className="font-bold text-bloom-teal text-sm">✦ {t("ps.added", { m: done.meds.length, a: done.appts.length })}</p>
+            {done.updated.length > 0 && <p className="font-bold text-bloom-teal text-sm">✦ {t("ps.updatedN", { n: done.updated.length })}</p>}
             <p className="text-bloom-muted text-xs mt-1">{t("ps.check")}</p>
             {done.note && <p className="text-bloom-muted text-[11px] mt-1"><bdi>{done.note}</bdi></p>}
           </div>
@@ -140,6 +156,20 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
                 <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: m.color }} />
                 <p className="text-bloom-text text-sm font-semibold flex-1 min-w-0 truncate"><bdi>{m.name}</bdi> <span className="font-normal text-bloom-muted"><bdi>{m.dose}</bdi></span></p>
                 <span className="text-bloom-dim text-xs flex-shrink-0"><bdi>{m.times.map(function (x) { return fmtClock(x, locale); }).join(", ")}</bdi></span>
+              </div>
+            );
+          })}
+
+          {done.updated.length > 0 && <Label className="mb-2 mt-3">{t("ps.updated")}</Label>}
+          {done.updated.map(function (u) {
+            var b = u.before;
+            var a = u.after;
+            var was = [b.dose, b.times.map(function (x) { return fmtClock(x, locale); }).join(", ")].filter(Boolean).join(" · ");
+            var now = [a.dose, a.times.map(function (x) { return fmtClock(x, locale); }).join(", ")].filter(Boolean).join(" · ");
+            return (
+              <div key={a.id} className="bg-white rounded-xl px-3 py-2.5 border border-teal-200 mb-1.5">
+                <p className="text-bloom-text text-sm font-semibold"><bdi>{a.name}</bdi></p>
+                <p className="text-bloom-muted text-xs mt-0.5"><bdi>{t("ps.change", { was: was || "—", now: now || "—" })}</bdi></p>
               </div>
             );
           })}
@@ -176,7 +206,7 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
           {done.skipped.length > 0 && <p className="text-bloom-dim text-[11px] mt-3"><bdi>{t("ps.skipped", { x: done.skipped.join(", ") })}</bdi></p>}
           <p className="text-bloom-dim text-[11px] my-3">{t("ps.clinic")}</p>
           <button type="button" onClick={finish} className="w-full py-3 rounded-xl bg-bloom-accent text-white text-sm font-semibold mb-2">{t("ps.done")}</button>
-          {(done.meds.length > 0 || done.appts.length > 0) && (
+          {(done.meds.length > 0 || done.appts.length > 0 || done.updated.length > 0) && (
             <button type="button" onClick={undo} className="w-full py-2.5 text-bloom-rose text-sm font-semibold">{t("ps.undo")}</button>
           )}
         </div>

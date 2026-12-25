@@ -14,6 +14,7 @@ import { dosesOn, upcomingAppts, fmtClock, apptAt, daysBetween } from "../../lib
 import { apptLabel, relDay } from "../ScheduleForms";
 import ScanLog, { ScanEmpty } from "../ScanLog";
 import NoraBrief from "../ui/NoraBrief";
+import NoraNoticed from "../ui/NoraNoticed";
 
 function greeting() {
   var h = new Date().getHours();
@@ -81,6 +82,8 @@ export default function HomeScreen({ user, openMore, goTab }) {
         </div>
         {(protocol || clinic) && <p className="relative text-bloom-muted text-xs text-center mt-2">{protocol ? t("home.protocol", { p: "⁨" + protocol + "⁩" }) : ""}{protocol && clinic ? " · " : ""}{clinic ? <bdi>{clinic}</bdi> : null}</p>}
       </div>
+
+      <NoraNoticed checkins={getCheckins()} goTab={goTab} openMore={openMore} />
 
       <NoraBrief user={user} doses={doses} next={next} lastCheckin={getCheckins()[0] || null} goTab={goTab} openMore={openMore}
         takenCount={doses.filter(function (d) { var e = doseEntry(log, d.med.id, d.time); return e && e.status === "taken"; }).length} />

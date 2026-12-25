@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { auth, store } from "../lib/store.js";
-import { validateMed, validateAppt, saveMed, deleteMed, getMeds, saveAppt, deleteAppt, getAppts, addPlan, removePlan, hasMedNamed, upcomingAppts, pastAppts, nextAppt, dosesOn, medActiveOn, isDate, isTime, ymd, LIMITS } from "../lib/schedule.js";
+import { validateMed, validateAppt, saveMed, deleteMed, getMeds, saveAppt, deleteAppt, getAppts, addPlan, removePlan, hasMedNamed, findMedNamed, planChange, upcomingAppts, pastAppts, nextAppt, dosesOn, medActiveOn, isDate, isTime, ymd, LIMITS } from "../lib/schedule.js";
 import { getCheckins } from "../lib/cycle.js";
 import { MEDS, APPOINTMENTS, DEMO_USER } from "../lib/demo-data.js";
 
@@ -173,4 +173,17 @@ test("scan my protocol: one bad item saves nothing and says which one", function
   var a = addPlan([], [{ kind: "scan", date: inDays(2), time: "" }]);
   assert.equal(a.error, "time");
   assert.equal(getAppts().length, 0);
+});
+
+test("scan my protocol: a dose change updates only what the scan gives", function () {
+  asReal();
+  var med = saveMed({ name: "Gonal-f", dose: "225 IU", type: "injection", times: ["20:00"], start: inDays(-3) }).med;
+  assert.equal(findMedNamed("GONAL-F").id, med.id);
+  assert.equal(planChange(med, { dose: "225 IU", times: [], end: "", notes: "" }), null, "nothing new");
+  var next = planChange(med, { dose: "300 IU", times: [], end: inDays(4), notes: "" });
+  assert.equal(next.dose, "300 IU");
+  assert.deepEqual(next.times, ["20:00"], "no times on the message: hers stay");
+  assert.equal(next.end, inDays(4));
+  assert.equal(next.id, med.id);
+  assert.equal(planChange(med, { dose: "", times: [], end: inDays(-10), notes: "" }), null, "an end before her start is ignored");
 });
