@@ -10,7 +10,8 @@ import MoreScreen from "./screens/MoreScreen";
 import { House, HeartPulse, Sparkles, BookOpen, Ellipsis, Plus } from "lucide-react";
 import QuickLog from "./QuickLog";
 import { Toast } from "./ui/Common";
-import { PetalBurst } from "./ui/Graphics";
+import Celebration from "./ui/Celebration";
+import { delightOn } from "../lib/delight";
 import { useT } from "../lib/i18n";
 
 var TABS = [
@@ -27,7 +28,6 @@ export default function AppShell({ user, setUser, navRef, onStartFilm }) {
   var [moreSection, setMoreSection] = useState(null);
   var [quick, setQuick] = useState(false);
   var [toast, setToast] = useState("");
-  var [burst, setBurst] = useState(0);
   var [version, setVersion] = useState(0);
 
   useEffect(function () {
@@ -66,13 +66,18 @@ export default function AppShell({ user, setUser, navRef, onStartFilm }) {
     });
   }, []);
 
+  // After a quick log: a message, and the screens behind it refresh. The celebration itself comes
+  // from QuickLog (lib/delight.js celebrate), which knows what was logged.
   function celebrate(msg) {
     setToast(msg);
-    setBurst(Date.now());
     setVersion(function (v) { return v + 1; });
     setTimeout(function () { setToast(""); }, 2600);
-    setTimeout(function () { setBurst(0); }, 1100);
   }
+
+  // Celebrations and screen motion can be turned off in Profile.
+  useEffect(function () {
+    document.documentElement.classList.toggle("no-delight", !delightOn());
+  });
 
   function go(nextTab, section) {
     setTab(nextTab);
@@ -91,11 +96,14 @@ export default function AppShell({ user, setUser, navRef, onStartFilm }) {
   return (
     <div className="min-h-screen bg-bloom-bg flex flex-col">
       <main className="flex-1 pb-20">
+        {/* Each screen arrives softly; a More section slides in from the side. */}
+        <div key={tab + ":" + (moreSection || "")} className={moreSection ? "screen-push" : "screen-in"}>
         {tab === "home"     && <HomeScreen key={version} user={user} openMore={openMore} goTab={go} />}
         {tab === "checkin"  && <CheckInScreen key={version} user={user} openMore={openMore} />}
         {tab === "nora"     && <NoraScreen user={user} />}
         {tab === "insights" && <InsightsScreen user={user} />}
         {tab === "more"     && <MoreScreen user={user} setUser={setUser} active={moreSection} setActive={openMore} goTab={go} startTour={user.id === "demo" ? onStartFilm : null} />}
+        </div>
       </main>
       {tab !== "nora" && !moreSection && (
         <div className="fixed bottom-[76px] left-1/2 -translate-x-1/2 w-full max-w-[430px] px-4 flex justify-end pointer-events-none z-40">
@@ -108,7 +116,7 @@ export default function AppShell({ user, setUser, navRef, onStartFilm }) {
       )}
       {quick && <QuickLog user={user} onClose={function () { setQuick(false); }} onSaved={celebrate} />}
       <Toast text={toast} />
-      <PetalBurst key={burst} show={!!burst} />
+      <Celebration />
       <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-bloom-border flex z-50" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         {TABS.map(function (tb) {
           var on = tab === tb.id;
@@ -116,7 +124,7 @@ export default function AppShell({ user, setUser, navRef, onStartFilm }) {
           return (
             <button key={tb.id} onClick={function () { go(tb.id); }} aria-current={on ? "page" : undefined}
               className={"flex-1 flex flex-col items-center py-3 gap-0.5 transition-colors " + (on ? "text-bloom-accent" : "text-bloom-dim")}>
-              <span className={"flex items-center justify-center w-10 h-7 rounded-full transition-colors " + (on ? "bg-purple-50" : "")}><Icon size={20} strokeWidth={on ? 2.2 : 1.8} /></span>
+              <span key={on ? "on" : "off"} className={"flex items-center justify-center w-10 h-7 rounded-full transition-colors " + (on ? "bg-purple-50 tab-hop" : "")}><Icon size={20} strokeWidth={on ? 2.2 : 1.8} /></span>
               <span className="text-[10px] font-semibold tracking-wide">{t(tb.label)}</span>
             </button>
           );

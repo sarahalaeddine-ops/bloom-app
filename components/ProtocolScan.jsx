@@ -1,12 +1,14 @@
 "use client";
 import { useRef, useState } from "react";
 import { Camera } from "lucide-react";
+import BloomLoader from "./ui/BloomLoader";
 import { Sheet, Label } from "./ui/Common";
 import { useT } from "../lib/i18n";
 import { prepareFile, runAi } from "../lib/ai-client";
 import { addPlan, removePlan, findMedNamed, planChange, saveMed, getAppts, fmtClock, toDate } from "../lib/schedule";
 import { syncNative } from "../lib/reminders";
 import { apptLabel } from "./ScheduleForms";
+import { celebrate } from "../lib/delight";
 
 // "Scan my protocol": she photographs (or picks a PDF of) her clinic's treatment plan, Nora reads the
 // medicines and dated appointments (lib/ai-tasks.js "protocol"), and everything complete is added
@@ -76,6 +78,7 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
     });
     syncNative();
     setDone({ meds: r.meds, appts: r.appts, updated: updated, waiting: waiting, skipped: skipped, note: p.note });
+    if (r.meds.length || r.appts.length || updated.length) celebrate("plan");
   }
 
   function setWaitTime(i, v) {
@@ -120,7 +123,7 @@ export default function ProtocolScan({ user, onClose, onSaved }) {
             <input ref={fileRef} type="file" accept="image/*,application/pdf" onChange={readFile} className="hidden" aria-hidden="true" tabIndex={-1} />
             <button type="button" onClick={function () { if (fileRef.current) fileRef.current.click(); }} disabled={reading}
               className="w-full py-3 rounded-xl bg-bloom-accent text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
-              <Camera size={16} /> {reading ? t("ps.reading") : t("ps.cta")}
+              {reading ? <BloomLoader size={22} /> : <Camera size={16} />} {reading ? t("ps.reading") : t("ps.cta")}
             </button>
             <p className="text-bloom-dim text-[11px] mt-2 leading-relaxed">{t("ps.privacy")}</p>
             {problem && (

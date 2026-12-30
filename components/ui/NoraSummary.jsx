@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useT } from "../../lib/i18n";
 import { cachedSummary, loadSummary } from "../../lib/ai-client";
 import ListenButton from "./ListenButton";
+import BloomLoader, { Shimmer } from "./BloomLoader";
 
 // "Nora's cycle summary" in the Cycle Report (lib/ai-tasks.js "summary"): her cycle so far in plain
 // words, from her own logs, with questions for her doctor. She asks for it (it isn't written on every
@@ -40,6 +41,7 @@ export default function NoraSummary({ user }) {
           <button onClick={function () { load(false); }} disabled={loading} className="w-full py-2.5 rounded-xl bg-bloom-accent text-white text-sm font-semibold disabled:opacity-60">
             {loading ? t("sum.writing") : t("sum.cta")}
           </button>
+          {loading && <div className="mt-3 flex gap-3 items-start"><BloomLoader size={30} /><div className="flex-1"><Shimmer lines={3} /></div></div>}
           {reason === "consent" && <p className="text-bloom-muted text-xs mt-2">{t("ai.needsConsent")}</p>}
           {reason === "busy" && <p className="text-bloom-muted text-xs mt-2">{t("ai.busy")}</p>}
           {reason === "unavailable" && <p className="text-bloom-muted text-xs mt-2">{t("ai.unavailable")}</p>}
