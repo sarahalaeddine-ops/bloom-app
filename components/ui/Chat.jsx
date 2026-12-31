@@ -15,7 +15,7 @@ function Avatar({ mark }) {
 export function ChatBubble({ role, content, mark = "✦" }) {
   var isUser = role === "user";
   return (
-    <div className={"flex gap-2 mb-3 " + (isUser ? "flex-row-reverse" : "")}>
+    <div className={"msg-in flex gap-2 mb-3 " + (isUser ? "flex-row-reverse msg-me" : "")}>
       {!isUser && (
         <Avatar mark={mark} />
       )}

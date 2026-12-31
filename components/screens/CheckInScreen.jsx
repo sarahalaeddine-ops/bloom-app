@@ -10,6 +10,7 @@ import MicButton from "../ui/MicButton";
 import { appendSpoken } from "../../lib/dictation";
 import { runAi } from "../../lib/ai-client";
 import { detectEmergency } from "../../lib/nora";
+import { celebrate, checkinKind } from "../../lib/delight";
 
 export default function CheckInScreen({ user, openMore }) {
   var { t, locale, lang } = useT();
@@ -41,6 +42,7 @@ export default function CheckInScreen({ user, openMore }) {
     var gain = w && lastWeight ? +(w - lastWeight).toFixed(1) : 0;
     setHistory(saveCheckin(entry));
     setSaved({ gain: gain });
+    if (gain < 2) celebrate(checkinKind(mood)); // a weight warning is not a party
     setError("");
   }
 

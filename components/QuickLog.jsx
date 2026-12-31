@@ -8,6 +8,7 @@ import { MOODS, FEELINGS, SYMPTOM_GROUPS } from "../lib/demo-data";
 import { useT } from "../lib/i18n";
 import { getTodayMedLog, logDose, doseEntry, saveCheckin, getCheckins } from "../lib/cycle";
 import { dosesOn, fmtClock } from "../lib/schedule";
+import { celebrate, checkinKind } from "../lib/delight";
 
 // Flo's "+" quick log, for IVF: tick a dose, or log mood, feelings, symptoms and weight in a few taps,
 // for today or up to 6 days back (sa5). Doses are her own schedule (lib/schedule.js), today only.
@@ -27,6 +28,7 @@ export default function QuickLog({ user, onClose, onSaved }) {
 
   function take(d) {
     setLog(logDose(d.med.id, d.time, { status: "taken", site: "", note: "" }));
+    celebrate(pending.length === 1 ? "allDone" : "dose");
     onSaved(t("ql.doseLogged", { med: d.med.name }));
   }
 
@@ -51,8 +53,9 @@ export default function QuickLog({ user, onClose, onSaved }) {
     saveCheckin({ date: when.toISOString(), stimDay: stimDay, mood: mood, anxiety: 3, hope: 3, feelings: feelings, symptoms: symptoms, weight: w, note: "", quick: true });
     onSaved(t("ql.saved"));
     var gain = w && last ? +(w - last).toFixed(1) : 0;
-    if (gain >= 2) setAlert(gain);
-    else onClose();
+    if (gain >= 2) { setAlert(gain); return; } // a warning, not a party
+    celebrate(checkinKind(mood));
+    onClose();
   }
 
   if (alert) return (

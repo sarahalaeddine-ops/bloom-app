@@ -1,10 +1,12 @@
 "use client";
 import { useRef, useState } from "react";
 import { Camera } from "lucide-react";
+import BloomLoader from "./ui/BloomLoader";
 import { Sheet } from "./ui/Common";
 import { buildScan, saveScan } from "../lib/cycle";
 import { useT } from "../lib/i18n";
 import { prepareFile, runAi } from "../lib/ai-client";
+import { celebrate } from "../lib/delight";
 
 // "Log a scan result": the E2 level and follicle sizes her clinic gave her. Opened from the empty
 // states on Home, Charts and the Cycle Report, so a real account fills them with her own numbers.
@@ -51,6 +53,7 @@ export default function ScanLog({ user, onClose, onSaved }) {
     var r = buildScan(f);
     if (r.error) { setError(t("scan.err." + r.error)); return; }
     saveScan(r.scan);
+    celebrate("scan");
     onSaved(r.scan);
   }
 
@@ -66,7 +69,7 @@ export default function ScanLog({ user, onClose, onSaved }) {
           <input ref={fileRef} type="file" accept="image/*,application/pdf" onChange={readFile} className="hidden" aria-hidden="true" tabIndex={-1} />
           <button type="button" onClick={function () { if (fileRef.current) fileRef.current.click(); }} disabled={reading}
             className="w-full py-3 rounded-xl bg-bloom-accent text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
-            <Camera size={16} /> {reading ? t("rr.reading") : t("rr.cta")}
+            {reading ? <BloomLoader size={22} /> : <Camera size={16} />} {reading ? t("rr.reading") : t("rr.cta")}
           </button>
           <p className="text-bloom-dim text-[11px] mt-2 leading-relaxed">{t("rr.privacy")}</p>
           {read && read.ok && (

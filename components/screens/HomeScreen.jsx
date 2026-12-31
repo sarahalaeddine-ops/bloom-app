@@ -125,7 +125,7 @@ export default function HomeScreen({ user, openMore, goTab }) {
             var c = d.checkin;
             return (
               <div key={i} className="flex flex-col items-center gap-1">
-                {c ? <MoodFace mood={c.mood} color={(MOODS[c.mood] || MOODS[2]).c} size={28} />
+                {c ? <span className="pop-in" style={{ animationDelay: 200 + i * 70 + "ms" }}><MoodFace mood={c.mood} color={(MOODS[c.mood] || MOODS[2]).c} size={28} /></span>
                    : <span className="w-7 h-7 rounded-full border-2 border-dashed border-bloom-border" />}
                 <span className={"text-[10px] " + (i === 6 ? "text-bloom-accent font-bold" : "text-bloom-dim")}>
                   {i === 6 ? t("home.today") : d.date.toLocaleDateString(locale, { weekday: "narrow" })}

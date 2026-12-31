@@ -5,6 +5,7 @@ import { auth, store } from "../../../lib/store";
 import { useT, LANGS } from "../../../lib/i18n";
 import { siteUrl } from "../../../lib/config";
 import JourneyPicker from "../../ui/JourneyPicker";
+import { delightOn, setDelight, celebrate } from "../../../lib/delight";
 
 var PROTOCOLS = ["Antagonist", "Long Lupron", "Mini IVF", "Natural", "Not sure yet"];
 
@@ -41,6 +42,7 @@ export default function Profile({ onBack, user, setUser, openSection }) {
     setUser(null);
   }
 
+  var [fun, setFun] = useState(delightOn);
   var inputCls = "w-full bg-bloom-surface border border-bloom-border rounded-xl px-4 py-3 text-bloom-text text-sm outline-none focus:border-bloom-accent";
 
   return (
@@ -102,6 +104,17 @@ export default function Profile({ onBack, user, setUser, openSection }) {
               );
             })}
           </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-bloom-border mb-4 flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="text-bloom-text text-sm font-semibold">{t("del.setting")}</p>
+            <p className="text-bloom-muted text-xs mt-0.5">{t("del.settingSub")}</p>
+          </div>
+          <button role="switch" aria-checked={fun} aria-label={t("del.setting")} onClick={function () { setDelight(!fun); setFun(!fun); document.documentElement.classList.toggle("no-delight", fun); if (!fun) setTimeout(function () { celebrate("dose"); }, 50); }}
+            className="w-12 h-7 rounded-full relative transition-colors flex-shrink-0" style={{ backgroundColor: fun ? "#4ABFB0" : "#E8E0DB" }}>
+            <span className="absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all" style={{ insetInlineStart: fun ? 24 : 4 }} />
+          </button>
         </div>
 
         <div className="bg-white rounded-2xl border border-bloom-border mb-4 divide-y divide-bloom-border">

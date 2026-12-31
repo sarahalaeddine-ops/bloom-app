@@ -9,6 +9,7 @@ import { syncNative } from "../../../lib/reminders";
 import { useT } from "../../../lib/i18n";
 import { MedForm, weekdayNames } from "../../ScheduleForms";
 import ProtocolScan, { ScanPlanCard } from "../../ProtocolScan";
+import { celebrate } from "../../../lib/delight";
 
 var SITES = ["lb", "rb", "lt", "rt"];
 // Doses logged before sites were stored as ids.
@@ -71,7 +72,9 @@ export default function Medications({ onBack, user }) {
 
   function saveDose() {
     var entry = { status: missed ? "missed" : "taken", site: modal.med.type === "injection" && !missed ? site : "", note: note.trim().slice(0, 300) };
-    setLog(logDose(modal.med.id, modal.time, entry));
+    var nextLog = logDose(modal.med.id, modal.time, entry);
+    setLog(nextLog);
+    if (!missed) celebrate(doses.every(function (d) { var e = doseEntry(nextLog, d.med.id, d.time); return e && e.status === "taken"; }) ? "allDone" : "dose");
     syncNative(); // native app: drop today's reminder for a dose she has taken
     setHistory(getMedHistory());
     setModal(null);

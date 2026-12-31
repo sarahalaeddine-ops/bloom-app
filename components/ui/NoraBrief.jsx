@@ -5,6 +5,7 @@ import { useT } from "../../lib/i18n";
 import { cachedBrief, loadBrief } from "../../lib/ai-client";
 import { apptLabel, relDay } from "../ScheduleForms";
 import ListenButton from "./ListenButton";
+import BloomLoader, { Shimmer } from "./BloomLoader";
 
 // "Today with Nora" on Home: a personal briefing for today, written by Nora from her own logs
 // (lib/ai-tasks.js "brief"). It shows straight away with the facts the app already knows (doses,
@@ -61,7 +62,7 @@ export default function NoraBrief({ user, doses, takenCount, next, lastCheckin, 
           <ul className="space-y-1.5 mb-3">
             {facts.map(function (l, i) { return <li key={i} className="text-bloom-text text-sm leading-relaxed flex gap-2"><span className="text-bloom-accent" aria-hidden="true">•</span><bdi>{l}</bdi></li>; })}
           </ul>
-          {loading && <p className="text-bloom-dim text-xs mb-3 animate-pulse">{t("nb.writing")}</p>}
+          {loading && <div className="mb-3"><BloomLoader size={30} label={t("nb.writing")} /><div className="mt-2"><Shimmer lines={2} /></div></div>}
           {!loading && reason === "consent" && (
             <button onClick={function () { openMore("privacy"); }} className="text-bloom-muted text-xs text-start mb-3 underline underline-offset-2">{t("ai.needsConsent")}</button>
           )}
